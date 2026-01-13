@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>STM32 Sensor Dashboard</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    
+    <!-- External Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/nipplejs@0.10.1/dist/nipplejs.min.js"></script>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="dashboard">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <h1>STM32 Dashboard</h1>
+                <span class="subtitle">Black Pill Sensor Control</span>
+            </div>
+            <div class="header-right">
+                <div class="connection-status" id="connectionStatus">
+                    <span class="status-dot"></span>
+                    <span class="status-text">Disconnected</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Grid -->
+        <main class="main-grid">
+            <!-- Left Column: Controls -->
+            <section class="panel controls-panel">
+                <h2 class="panel-title">Controls</h2>
+                
+                <!-- Joystick Area -->
+                <div class="control-group">
+                    <h3>Joystick</h3>
+                    <div class="joystick-container" id="joystickZone">
+                        <div class="joystick-labels">
+                            <span class="label-top">ESC 100%</span>
+                            <span class="label-bottom">ESC 0%</span>
+                            <span class="label-left">SER 0°</span>
+                            <span class="label-right">SER 180°</span>
+                        </div>
+                    </div>
+                    <div class="joystick-values">
+                        <div class="value-display">
+                            <span class="value-label">ESC</span>
+                            <span class="value-number" id="escValue">0.0%</span>
+                        </div>
+                        <div class="value-display">
+                            <span class="value-label">Servo</span>
+                            <span class="value-number" id="servoValue">90.0°</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MUX Selector -->
+                <div class="control-group">
+                    <h3>MUX Channel</h3>
+                    <div class="mux-buttons">
+                        <button class="mux-btn active" data-channel="0">CH 0</button>
+                        <button class="mux-btn" data-channel="1">CH 1</button>
+                        <button class="mux-btn" data-channel="2">CH 2</button>
+                        <button class="mux-btn" data-channel="3">CH 3</button>
+                    </div>
+                </div>
+
+                <!-- Mode Toggle -->
+                <div class="control-group">
+                    <h3>Data Mode</h3>
+                    <div class="mode-toggle">
+                        <button class="mode-btn active" data-mode="raw">RAW</button>
+                        <button class="mode-btn" data-mode="calc">CALC</button>
+                    </div>
+                    <p class="mode-description" id="modeDescription">
+                        Raw sensor values: ADC, IMU, Magnetometer
+                    </p>
+                </div>
+
+                <!-- Keyboard Controls Help -->
+                <div class="control-group keyboard-help">
+                    <h3>Keyboard Controls</h3>
+                    <div class="keyboard-grid">
+                        <div class="key-row">
+                            <span class="key">W</span> <span class="key">↑</span>
+                            <span class="key-desc">ESC +</span>
+                        </div>
+                        <div class="key-row">
+                            <span class="key">S</span> <span class="key">↓</span>
+                            <span class="key-desc">ESC -</span>
+                        </div>
+                        <div class="key-row">
+                            <span class="key">A</span> <span class="key">←</span>
+                            <span class="key-desc">Servo +</span>
+                        </div>
+                        <div class="key-row">
+                            <span class="key">D</span> <span class="key">→</span>
+                            <span class="key-desc">Servo -</span>
+                        </div>
+                        <div class="key-row">
+                            <span class="key wide">SPACE</span>
+                            <span class="key-desc">STOP</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Center Column: 3D Visualization -->
+            <section class="panel visualization-panel">
+                <h2 class="panel-title">IMU Orientation</h2>
+                <div class="imu-3d-container" id="imu3dContainer">
+                    <!-- Three.js canvas will be inserted here -->
+                </div>
+                <div class="orientation-values">
+                    <div class="orientation-item">
+                        <span class="orientation-label">Pitch</span>
+                        <span class="orientation-value" id="pitchValue">0.0°</span>
+                    </div>
+                    <div class="orientation-item">
+                        <span class="orientation-label">Roll</span>
+                        <span class="orientation-value" id="rollValue">0.0°</span>
+                    </div>
+                    <div class="orientation-item">
+                        <span class="orientation-label">Yaw</span>
+                        <span class="orientation-value" id="yawValue">0.0°</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Column: Gauges -->
+            <section class="panel gauges-panel">
+                <h2 class="panel-title">Heading & Attitude</h2>
+                
+                <!-- Compass -->
+                <div class="gauge-container">
+                    <h3>Compass</h3>
+                    <div class="compass" id="compass">
+                        <div class="compass-ring">
+                            <div class="compass-markers">
+                                <span class="marker n">N</span>
+                                <span class="marker e">E</span>
+                                <span class="marker s">S</span>
+                                <span class="marker w">W</span>
+                            </div>
+                            <div class="compass-needle" id="compassNeedle"></div>
+                            <div class="compass-center"></div>
+                        </div>
+                        <div class="compass-heading" id="compassHeading">0°</div>
+                    </div>
+                </div>
+
+                <!-- Pitch Gauge -->
+                <div class="gauge-container">
+                    <h3>Pitch</h3>
+                    <div class="arc-gauge" id="pitchGauge">
+                        <svg viewBox="0 0 200 120">
+                            <path class="gauge-bg" d="M 20 100 A 80 80 0 0 1 180 100" />
+                            <path class="gauge-fill pitch-fill" id="pitchArc" d="M 100 100 A 80 80 0 0 1 100 100" />
+                            <circle class="gauge-center" cx="100" cy="100" r="8" />
+                            <text class="gauge-label left" x="15" y="115">-90°</text>
+                            <text class="gauge-label right" x="185" y="115">+90°</text>
+                        </svg>
+                        <div class="gauge-value" id="pitchGaugeValue">0.0°</div>
+                    </div>
+                </div>
+
+                <!-- Roll Gauge -->
+                <div class="gauge-container">
+                    <h3>Roll</h3>
+                    <div class="arc-gauge" id="rollGauge">
+                        <svg viewBox="0 0 200 120">
+                            <path class="gauge-bg" d="M 20 100 A 80 80 0 0 1 180 100" />
+                            <path class="gauge-fill roll-fill" id="rollArc" d="M 100 100 A 80 80 0 0 1 100 100" />
+                            <circle class="gauge-center" cx="100" cy="100" r="8" />
+                            <text class="gauge-label left" x="15" y="115">-90°</text>
+                            <text class="gauge-label right" x="185" y="115">+90°</text>
+                        </svg>
+                        <div class="gauge-value" id="rollGaugeValue">0.0°</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Bottom Row: Charts -->
+            <section class="panel charts-panel">
+                <h2 class="panel-title">Live Telemetry</h2>
+                <div class="charts-grid">
+                    <div class="chart-container">
+                        <h3>ADC Values</h3>
+                        <canvas id="adcChart"></canvas>
+                    </div>
+                    <div class="chart-container">
+                        <h3 id="tempChartTitle">Temperatures / Battery</h3>
+                        <canvas id="tempChart"></canvas>
+                    </div>
+                    <div class="chart-container">
+                        <h3>IMU Data</h3>
+                        <canvas id="imuChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Telemetry Panel -->
+            <section class="panel telemetry-panel">
+                <h2 class="panel-title">Sensor Values</h2>
+                <div class="telemetry-grid" id="telemetryGrid">
+                    <!-- Raw Mode Values -->
+                    <div class="telemetry-section raw-values" id="rawValues">
+                        <h3>ADC Channels</h3>
+                        <div class="telemetry-row">
+                            <span class="tel-label">ADC1</span>
+                            <span class="tel-value" id="telAdc1">0</span>
+                        </div>
+                        <div class="telemetry-row">
+                            <span class="tel-label">ADC2</span>
+                            <span class="tel-value" id="telAdc2">0</span>
+                        </div>
+                        <div class="telemetry-row">
+                            <span class="tel-label">ADC3</span>
+                            <span class="tel-value" id="telAdc3">0</span>
+                        </div>
+                        <div class="telemetry-row">
+                            <span class="tel-label">ADC4</span>
+                            <span class="tel-value" id="telAdc4">0</span>
+                        </div>
+                        
+                        <h3>Accelerometer</h3>
+                        <div class="telemetry-row">
+                            <span class="tel-label">X</span>
+                            <span class="tel-value" id="telAccelX">0</span>
+                        </div>
+                        <div class="telemetry-row">
+                            <span class="tel-label">Y</span>
+                            <span class="tel-value" id="telAccelY">0</span>
+                        </div>
+                        <div class="telemetry-row">
+                            <span class="tel-label">Z</span>
+                            <span class="tel-value" id="telAccelZ">0</span>
+                        </div>
+                        
+                        <h3>Gyroscope</h3>
+                        <div class="telemetry-row">
+                            <span class="tel-label">X</span>
+                            <span class="tel-value" id="telGyroX">0</span>
+                        </div>
+                        <div class="telemetry-row">
+                            <span class="tel-label">Y</span>
+                            <span class="tel-value" id="telGyroY">0</span>
+                        </div>
+                        <div class="telemetry-row">
+                            <span class="tel-label">Z</span>
+                            <span class="tel-value" id="telGyroZ">0</span>
+                        </div>
+                        
+                        <h3>Magnetometer</h3>
+                        <div class="telemetry-row">
+                            <span class="tel-label">X</span>
+                            <span class="tel-value" id="telMagX">0</span>
+                        </div>
+                        <div class="telemetry-row">
+                            <span class="tel-label">Y</span>
+                            <span class="tel-value" id="telMagY">0</span>
+                        </div>
+                        <div class="telemetry-row">
+                            <span class="tel-label">Z</span>
+                            <span class="tel-value" id="telMagZ">0</span>
+                        </div>
+                    </div>
+
+                    <!-- Calculated Mode Values -->
+                    <div class="telemetry-section calc-values hidden" id="calcValues">
+                        <h3>Temperatures</h3>
+                        <div class="telemetry-row">
+                            <span class="tel-label">Temp 1</span>
+                            <span class="tel-value" id="telTemp1">0.0 °C</span>
+                        </div>
+                        <div class="telemetry-row">
+                            <span class="tel-label">Temp 2</span>
+                            <span class="tel-value" id="telTemp2">0.0 °C</span>
+                        </div>
+                        <div class="telemetry-row">
+                            <span class="tel-label">Temp 3</span>
+                            <span class="tel-value" id="telTemp3">0.0 °C</span>
+                        </div>
+                        
+                        <h3>Battery</h3>
+                        <div class="telemetry-row battery-row">
+                            <span class="tel-label">Level</span>
+                            <div class="battery-indicator">
+                                <div class="battery-fill" id="batteryFill"></div>
+                            </div>
+                            <span class="tel-value" id="telBattery">0%</span>
+                        </div>
+                        
+                        <h3>Orientation</h3>
+                        <div class="telemetry-row">
+                            <span class="tel-label">Pitch</span>
+                            <span class="tel-value" id="telPitch">0.0°</span>
+                        </div>
+                        <div class="telemetry-row">
+                            <span class="tel-label">Roll</span>
+                            <span class="tel-value" id="telRoll">0.0°</span>
+                        </div>
+                        <div class="telemetry-row">
+                            <span class="tel-label">Yaw</span>
+                            <span class="tel-value" id="telYaw">0.0° N</span>
+                        </div>
+                    </div>
+
+                    <!-- Common Values -->
+                    <div class="telemetry-section common-values">
+                        <h3>Encoder</h3>
+                        <div class="telemetry-row">
+                            <span class="tel-label">Count</span>
+                            <span class="tel-value" id="telEncoder">0</span>
+                        </div>
+                        
+                        <h3>MPU Temp</h3>
+                        <div class="telemetry-row">
+                            <span class="tel-label">Raw</span>
+                            <span class="tel-value" id="telMpuTemp">0</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <span>STM32 Black Pill + Jetson SPI Dashboard</span>
+            <span id="updateRate">0 Hz</span>
+        </footer>
+    </div>
+
+    <!-- Scripts -->
+    <script src="/static/js/app.js"></script>
+    <script src="/static/js/joystick.js"></script>
+    <script src="/static/js/imu3d.js"></script>
+    <script src="/static/js/gauges.js"></script>
+    <script src="/static/js/charts.js"></script>
+</body>
+</html>
+
