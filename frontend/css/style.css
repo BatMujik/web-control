@@ -1,0 +1,979 @@
+/* ============================================
+   STM32 Dashboard - Dark Theme Stylesheet
+   ============================================ */
+
+:root {
+    /* Color Palette - Cyberpunk/Terminal inspired */
+    --bg-primary: #0a0e17;
+    --bg-secondary: #111827;
+    --bg-panel: rgba(17, 24, 39, 0.85);
+    --bg-panel-hover: rgba(31, 41, 55, 0.9);
+    
+    --accent-cyan: #00d4ff;
+    --accent-magenta: #ff00aa;
+    --accent-green: #00ff88;
+    --accent-orange: #ff8c00;
+    --accent-yellow: #ffd700;
+    --accent-red: #ff4444;
+    
+    --text-primary: #f0f4f8;
+    --text-secondary: #9ca3af;
+    --text-muted: #6b7280;
+    
+    --border-color: rgba(0, 212, 255, 0.2);
+    --border-glow: rgba(0, 212, 255, 0.4);
+    
+    /* Gradients */
+    --gradient-cyan: linear-gradient(135deg, #00d4ff 0%, #0099cc 100%);
+    --gradient-magenta: linear-gradient(135deg, #ff00aa 0%, #cc0088 100%);
+    --gradient-panel: linear-gradient(180deg, rgba(17, 24, 39, 0.9) 0%, rgba(10, 14, 23, 0.95) 100%);
+    
+    /* Shadows */
+    --shadow-glow: 0 0 20px rgba(0, 212, 255, 0.15);
+    --shadow-panel: 0 4px 24px rgba(0, 0, 0, 0.4);
+    
+    /* Typography */
+    --font-display: 'Outfit', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+    
+    /* Spacing */
+    --gap: 16px;
+    --radius: 12px;
+    --radius-sm: 8px;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    height: 100%;
+    overflow: hidden;
+}
+
+body {
+    font-family: var(--font-display);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    line-height: 1.5;
+    
+    /* Animated gradient background */
+    background-image: 
+        radial-gradient(ellipse at 20% 20%, rgba(0, 212, 255, 0.08) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 80%, rgba(255, 0, 170, 0.06) 0%, transparent 50%),
+        radial-gradient(ellipse at 50% 50%, rgba(0, 255, 136, 0.04) 0%, transparent 60%);
+}
+
+/* ============================================
+   Dashboard Layout
+   ============================================ */
+
+.dashboard {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    padding: var(--gap);
+    gap: var(--gap);
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 20px;
+    background: var(--bg-panel);
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+    backdrop-filter: blur(10px);
+}
+
+.header h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    background: var(--gradient-cyan);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.header .subtitle {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-left: 12px;
+}
+
+.connection-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 20px;
+}
+
+.status-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent-red);
+    box-shadow: 0 0 8px var(--accent-red);
+    transition: all 0.3s ease;
+}
+
+.connection-status.connected .status-dot {
+    background: var(--accent-green);
+    box-shadow: 0 0 8px var(--accent-green);
+}
+
+.status-text {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.logout-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin-left: 12px;
+    color: var(--text-secondary);
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-decoration: none;
+}
+
+.logout-btn:hover {
+    color: var(--accent-red);
+    border-color: var(--accent-red);
+    background: rgba(255, 68, 68, 0.1);
+}
+
+.header-right {
+    display: flex;
+    align-items: center;
+}
+
+/* ============================================
+   Main Grid Layout
+   ============================================ */
+
+.main-grid {
+    display: grid;
+    grid-template-columns: 280px 1fr 280px;
+    grid-template-rows: 1fr 200px auto;
+    gap: var(--gap);
+    flex: 1;
+    min-height: 0;
+}
+
+.controls-panel {
+    grid-row: 1 / 3;
+}
+
+.visualization-panel {
+    grid-row: 1 / 2;
+}
+
+.gauges-panel {
+    grid-row: 1 / 3;
+}
+
+.charts-panel {
+    grid-column: 2 / 3;
+    grid-row: 2 / 3;
+}
+
+.telemetry-panel {
+    grid-column: 1 / 4;
+    grid-row: 3 / 4;
+    max-height: 180px;
+}
+
+/* ============================================
+   Panel Styles
+   ============================================ */
+
+.panel {
+    background: var(--gradient-panel);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    padding: 16px;
+    backdrop-filter: blur(10px);
+    box-shadow: var(--shadow-panel);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.panel-title {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--accent-cyan);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.control-group {
+    margin-bottom: 20px;
+}
+
+.control-group h3 {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 10px;
+}
+
+/* ============================================
+   Dual Joystick Layout (RC Car Style)
+   ============================================ */
+
+.dual-joystick-container {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.joystick-wrapper {
+    flex: 1;
+    text-align: center;
+}
+
+.joystick-wrapper h3 {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+}
+
+.joystick-container {
+    position: relative;
+    width: 100%;
+    height: 140px;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+}
+
+.joystick-container.vertical-only {
+    border-color: rgba(0, 255, 136, 0.3);
+}
+
+.joystick-container.horizontal-only {
+    border-color: rgba(0, 212, 255, 0.3);
+}
+
+.joystick-labels {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.joystick-labels span {
+    position: absolute;
+    font-size: 0.6rem;
+    font-family: var(--font-mono);
+    color: var(--text-muted);
+}
+
+.label-top { top: 6px; left: 50%; transform: translateX(-50%); }
+.label-bottom { bottom: 6px; left: 50%; transform: translateX(-50%); }
+.label-left { left: 6px; top: 50%; transform: translateY(-50%); }
+.label-right { right: 6px; top: 50%; transform: translateY(-50%); }
+
+.joystick-track {
+    position: absolute;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 4px;
+}
+
+.joystick-track.vertical {
+    top: 20px;
+    bottom: 20px;
+    left: 50%;
+    width: 8px;
+    transform: translateX(-50%);
+}
+
+.joystick-track.horizontal {
+    left: 20px;
+    right: 20px;
+    top: 50%;
+    height: 8px;
+    transform: translateY(-50%);
+}
+
+.joystick-values {
+    display: flex;
+    justify-content: space-around;
+    margin-top: 12px;
+}
+
+.value-display {
+    text-align: center;
+    margin-top: 8px;
+}
+
+.value-label {
+    display: block;
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+}
+
+.value-number {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.value-number.throttle-value {
+    color: var(--accent-green);
+}
+
+.value-number.steering-value {
+    color: var(--accent-cyan);
+}
+
+/* ============================================
+   Control Indicators
+   ============================================ */
+
+.control-indicators {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 16px;
+    padding: 12px;
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+}
+
+.throttle-bar {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.bar-label {
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+}
+
+.bar-container {
+    width: 30px;
+    height: 80px;
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    position: relative;
+    overflow: hidden;
+}
+
+.bar-fill {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 0%;
+    background: linear-gradient(to top, var(--accent-green) 0%, #00cc66 100%);
+    transition: height 0.05s ease-out;
+    box-shadow: 0 0 10px rgba(0, 255, 136, 0.4);
+}
+
+.bar-value {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--accent-green);
+    margin-top: 6px;
+}
+
+.steering-indicator {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.steering-wheel {
+    width: 70px;
+    height: 70px;
+    border: 3px solid var(--border-color);
+    border-radius: 50%;
+    position: relative;
+    background: rgba(0, 0, 0, 0.3);
+}
+
+.wheel-center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 16px;
+    height: 16px;
+    transform: translate(-50%, -50%);
+    background: var(--accent-cyan);
+    border-radius: 50%;
+    box-shadow: 0 0 10px var(--accent-cyan);
+}
+
+.wheel-marker {
+    position: absolute;
+    top: 4px;
+    left: 50%;
+    width: 4px;
+    height: 26px;
+    background: linear-gradient(to top, transparent 0%, var(--accent-cyan) 50%, var(--accent-red) 100%);
+    border-radius: 2px;
+    transform-origin: bottom center;
+    transform: translateX(-50%) rotate(0deg);
+    transition: transform 0.05s ease-out;
+}
+
+/* Control hint */
+.control-hint {
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    font-style: italic;
+    margin-top: 8px;
+    text-align: center;
+}
+
+/* ============================================
+   MUX Buttons
+   ============================================ */
+
+.mux-buttons {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+}
+
+.mux-btn {
+    padding: 10px 8px;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.mux-btn:hover {
+    background: rgba(0, 212, 255, 0.1);
+    border-color: var(--accent-cyan);
+}
+
+.mux-btn.active {
+    background: var(--gradient-cyan);
+    color: var(--bg-primary);
+    border-color: var(--accent-cyan);
+    box-shadow: 0 0 12px rgba(0, 212, 255, 0.4);
+}
+
+/* ============================================
+   Mode Toggle
+   ============================================ */
+
+.mode-toggle {
+    display: flex;
+    gap: 8px;
+}
+
+.mode-btn {
+    flex: 1;
+    padding: 10px;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.mode-btn:hover {
+    background: rgba(255, 0, 170, 0.1);
+    border-color: var(--accent-magenta);
+}
+
+.mode-btn.active {
+    background: var(--gradient-magenta);
+    color: white;
+    border-color: var(--accent-magenta);
+    box-shadow: 0 0 12px rgba(255, 0, 170, 0.4);
+}
+
+.mode-description {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    margin-top: 8px;
+    font-style: italic;
+}
+
+/* ============================================
+   Keyboard Controls Help
+   ============================================ */
+
+.keyboard-help {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-color);
+}
+
+.keyboard-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.key-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 24px;
+    padding: 0 6px;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+}
+
+.key.wide {
+    min-width: 60px;
+}
+
+.key-desc {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    margin-left: 4px;
+}
+
+/* ============================================
+   3D Visualization
+   ============================================ */
+
+.visualization-panel {
+    display: flex;
+    flex-direction: column;
+}
+
+.imu-3d-container {
+    flex: 1;
+    min-height: 200px;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+    overflow: hidden;
+}
+
+.imu-3d-container canvas {
+    width: 100% !important;
+    height: 100% !important;
+}
+
+.orientation-values {
+    display: flex;
+    justify-content: space-around;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-color);
+}
+
+.orientation-item {
+    text-align: center;
+}
+
+.orientation-label {
+    display: block;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+}
+
+.orientation-value {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: var(--accent-green);
+}
+
+/* ============================================
+   Compass
+   ============================================ */
+
+.gauge-container {
+    margin-bottom: 16px;
+}
+
+.gauge-container h3 {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+}
+
+.compass {
+    position: relative;
+    width: 120px;
+    height: 120px;
+    margin: 0 auto;
+}
+
+.compass-ring {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border: 3px solid var(--border-color);
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.4);
+}
+
+.compass-markers {
+    position: absolute;
+    inset: 0;
+}
+
+.compass-markers .marker {
+    position: absolute;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.marker.n { top: 5px; left: 50%; transform: translateX(-50%); color: var(--accent-red); }
+.marker.e { right: 5px; top: 50%; transform: translateY(-50%); }
+.marker.s { bottom: 5px; left: 50%; transform: translateX(-50%); }
+.marker.w { left: 5px; top: 50%; transform: translateY(-50%); }
+
+.compass-needle {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 4px;
+    height: 45px;
+    transform-origin: bottom center;
+    transform: translate(-50%, -100%) rotate(0deg);
+    background: linear-gradient(to top, var(--accent-cyan) 0%, var(--accent-red) 100%);
+    border-radius: 2px;
+    transition: transform 0.1s ease-out;
+}
+
+.compass-center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 12px;
+    height: 12px;
+    transform: translate(-50%, -50%);
+    background: var(--accent-cyan);
+    border-radius: 50%;
+    box-shadow: 0 0 10px var(--accent-cyan);
+}
+
+.compass-heading {
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--accent-cyan);
+    margin-top: 8px;
+}
+
+/* ============================================
+   Arc Gauges
+   ============================================ */
+
+.arc-gauge {
+    position: relative;
+    width: 100%;
+    max-width: 180px;
+    margin: 0 auto;
+}
+
+.arc-gauge svg {
+    width: 100%;
+    height: auto;
+}
+
+.gauge-bg {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.1);
+    stroke-width: 12;
+    stroke-linecap: round;
+}
+
+.gauge-fill {
+    fill: none;
+    stroke-width: 12;
+    stroke-linecap: round;
+    transition: d 0.1s ease-out;
+}
+
+.pitch-fill {
+    stroke: var(--accent-orange);
+    filter: drop-shadow(0 0 4px var(--accent-orange));
+}
+
+.roll-fill {
+    stroke: var(--accent-yellow);
+    filter: drop-shadow(0 0 4px var(--accent-yellow));
+}
+
+.gauge-center {
+    fill: var(--accent-cyan);
+}
+
+.gauge-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    fill: var(--text-muted);
+}
+
+.gauge-label.left { text-anchor: start; }
+.gauge-label.right { text-anchor: end; }
+
+.gauge-value {
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-top: -10px;
+}
+
+/* ============================================
+   Charts
+   ============================================ */
+
+.charts-panel {
+    overflow: hidden;
+}
+
+.charts-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+}
+
+.chart-container {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.chart-container h3 {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+}
+
+.chart-container canvas {
+    flex: 1;
+    min-height: 0;
+}
+
+/* ============================================
+   Telemetry Panel
+   ============================================ */
+
+.telemetry-grid {
+    display: flex;
+    gap: 24px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+}
+
+.telemetry-section {
+    flex-shrink: 0;
+    min-width: 150px;
+}
+
+.telemetry-section h3 {
+    font-size: 0.7rem;
+    color: var(--accent-cyan);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    margin-top: 10px;
+}
+
+.telemetry-section h3:first-child {
+    margin-top: 0;
+}
+
+.telemetry-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 3px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.tel-label {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.tel-value {
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* Battery indicator */
+.battery-row {
+    gap: 8px;
+}
+
+.battery-indicator {
+    flex: 1;
+    height: 14px;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 4px;
+    border: 1px solid var(--border-color);
+    overflow: hidden;
+}
+
+.battery-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--gradient-cyan);
+    transition: width 0.3s ease, background 0.3s ease;
+}
+
+.battery-fill.low {
+    background: var(--accent-red);
+}
+
+.battery-fill.medium {
+    background: var(--accent-orange);
+}
+
+/* ============================================
+   Footer
+   ============================================ */
+
+.footer {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 16px;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    background: var(--bg-panel);
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+}
+
+#updateRate {
+    font-family: var(--font-mono);
+    color: var(--accent-green);
+}
+
+/* ============================================
+   Responsive Adjustments
+   ============================================ */
+
+@media (max-width: 1200px) {
+    .main-grid {
+        grid-template-columns: 250px 1fr 250px;
+    }
+}
+
+@media (max-width: 992px) {
+    .main-grid {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: auto auto auto auto;
+    }
+    
+    .controls-panel {
+        grid-column: 1;
+        grid-row: 1;
+    }
+    
+    .gauges-panel {
+        grid-column: 2;
+        grid-row: 1;
+    }
+    
+    .visualization-panel {
+        grid-column: 1 / 3;
+        grid-row: 2;
+    }
+    
+    .charts-panel {
+        grid-column: 1 / 3;
+        grid-row: 3;
+    }
+    
+    .telemetry-panel {
+        grid-column: 1 / 3;
+        grid-row: 4;
+    }
+}
+
+/* ============================================
+   Scrollbar Styling
+   ============================================ */
+
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--border-color);
+    border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--accent-cyan);
+}
+
