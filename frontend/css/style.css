@@ -456,6 +456,79 @@ body {
     text-align: center;
 }
 
+/* Control Buttons Container */
+.control-buttons {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+/* Cruise Control Button */
+.cruise-btn {
+    flex: 1;
+    padding: 12px 16px;
+    font-family: var(--font-display);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-secondary);
+    background: rgba(0, 0, 0, 0.3);
+    border: 2px solid var(--border-color);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.cruise-btn:hover {
+    background: rgba(0, 212, 255, 0.1);
+    border-color: var(--accent-cyan);
+    color: var(--accent-cyan);
+}
+
+.cruise-btn.active {
+    background: linear-gradient(135deg, var(--accent-cyan) 0%, #0099cc 100%);
+    border-color: var(--accent-cyan);
+    color: var(--bg-primary);
+    box-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
+    animation: cruise-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes cruise-pulse {
+    0%, 100% { box-shadow: 0 0 20px rgba(0, 212, 255, 0.5); }
+    50% { box-shadow: 0 0 30px rgba(0, 212, 255, 0.8); }
+}
+
+/* Hard Brake Button */
+.hard-brake-btn {
+    flex: 1;
+    padding: 12px 16px;
+    font-family: var(--font-display);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: white;
+    background: linear-gradient(135deg, #ff4444 0%, #cc0000 100%);
+    border: 2px solid var(--accent-red);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    box-shadow: 0 4px 15px rgba(255, 68, 68, 0.3);
+}
+
+.hard-brake-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(255, 68, 68, 0.5);
+}
+
+.hard-brake-btn:active,
+.hard-brake-btn.active {
+    transform: translateY(0);
+    background: linear-gradient(135deg, #cc0000 0%, #990000 100%);
+    box-shadow: 0 2px 10px rgba(255, 68, 68, 0.4);
+}
+
 /* ============================================
    MUX Buttons
    ============================================ */

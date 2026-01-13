@@ -1,7 +1,7 @@
 /**
  * RC Car Dashboard - Dual Joystick Controller
- * Left joystick: Throttle (vertical only)
- * Right joystick: Steering (horizontal only)
+ * Left joystick: Throttle/ESC (vertical only - up/down)
+ * Right joystick: Steering/Servo (horizontal only - left/right)
  * Uses nipple.js for touch/mouse control
  */
 
@@ -26,7 +26,7 @@ class DualJoystickController {
             return;
         }
         
-        // Create Throttle Joystick (Left - Vertical only)
+        // Create Throttle/ESC Joystick (Left - VERTICAL only: up/down)
         if (throttleZone) {
             this.throttleJoystick = nipplejs.create({
                 zone: throttleZone,
@@ -34,14 +34,14 @@ class DualJoystickController {
                 position: { left: '50%', top: '50%' },
                 color: '#00ff88',  // Green for throttle
                 size: 100,
-                lockY: false,
-                lockX: true,  // Lock horizontal movement
                 restOpacity: 0.75,
-                fadeTime: 100
+                fadeTime: 100,
+                lockY: true  // Lock to VERTICAL movement only (up/down)
             });
             
             this.throttleJoystick.on('start', () => {
                 this.throttleActive = true;
+                console.log('[Joystick] Throttle START');
             });
             
             this.throttleJoystick.on('move', (evt, data) => {
@@ -50,13 +50,13 @@ class DualJoystickController {
             
             this.throttleJoystick.on('end', () => {
                 this.throttleActive = false;
-                // Throttle will decay in app.js physics loop
+                console.log('[Joystick] Throttle END');
             });
             
-            console.log('[Joystick] Throttle joystick initialized');
+            console.log('[Joystick] Throttle joystick initialized (VERTICAL)');
         }
         
-        // Create Steering Joystick (Right - Horizontal only)
+        // Create Steering/Servo Joystick (Right - HORIZONTAL only: left/right)
         if (steeringZone) {
             this.steeringJoystick = nipplejs.create({
                 zone: steeringZone,
@@ -64,14 +64,14 @@ class DualJoystickController {
                 position: { left: '50%', top: '50%' },
                 color: '#00d4ff',  // Cyan for steering
                 size: 100,
-                lockX: false,
-                lockY: true,  // Lock vertical movement
                 restOpacity: 0.75,
-                fadeTime: 100
+                fadeTime: 100,
+                lockX: true  // Lock to HORIZONTAL movement only (left/right)
             });
             
             this.steeringJoystick.on('start', () => {
                 this.steeringActive = true;
+                console.log('[Joystick] Steering START');
             });
             
             this.steeringJoystick.on('move', (evt, data) => {
@@ -80,21 +80,23 @@ class DualJoystickController {
             
             this.steeringJoystick.on('end', () => {
                 this.steeringActive = false;
-                // Steering will spring back in app.js physics loop
+                console.log('[Joystick] Steering END');
             });
             
-            console.log('[Joystick] Steering joystick initialized');
+            console.log('[Joystick] Steering joystick initialized (HORIZONTAL)');
         }
     }
     
     handleThrottleMove(data) {
         if (!data.vector) return;
         
-        // Y axis: Throttle (0-100%)
-        // +1 (up) = 100%, 0 (center) = 0%, -1 (down) = 0%
-        const y = data.vector.y;
-        this.throttle = Math.max(0, y * 100);
+        // Y axis: VERTICAL movement (lockX means only Y changes)
+        // UP (positive y) = 100%, CENTER = 0%, DOWN = 0% (no reverse)
+        const val = data.vector.y;
+        this.throttle = Math.max(0, val * 100);
         this.throttle = Math.max(0, Math.min(100, this.throttle));
+        
+        console.log(`[Joystick] Throttle: y=${val.toFixed(2)} → ${this.throttle.toFixed(1)}%`);
         
         // Update app with new throttle target
         if (typeof app !== 'undefined') {
@@ -107,11 +109,13 @@ class DualJoystickController {
     handleSteeringMove(data) {
         if (!data.vector) return;
         
-        // X axis: Steering angle (0-180 degrees)
-        // -1 (left) = 0°, 0 (center) = 90°, +1 (right) = 180°
-        const x = data.vector.x;
-        this.steering = 90 + (x * 90);
+        // X axis: HORIZONTAL movement (lockY means only X changes)
+        // LEFT (-1) = 0°, CENTER (0) = 90°, RIGHT (+1) = 180°
+        const val = data.vector.x;
+        this.steering = 90 + (val * 90);
         this.steering = Math.max(0, Math.min(180, this.steering));
+        
+        console.log(`[Joystick] Steering: x=${val.toFixed(2)} → ${this.steering.toFixed(1)}°`);
         
         // Update app with new steering target
         if (typeof app !== 'undefined') {
@@ -139,7 +143,6 @@ class DualJoystickController {
         
         // Rotate steering wheel indicator
         if (steeringMarker) {
-            // Convert 0-180 to -90 to +90 rotation
             const rotation = (this.steering - 90);
             steeringMarker.style.transform = `rotate(${rotation}deg)`;
         }

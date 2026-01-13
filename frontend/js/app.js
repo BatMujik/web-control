@@ -22,11 +22,15 @@ class DashboardApp {
         this.throttleTarget = 0;
         this.steeringTarget = 90;
         
+        // Cruise control
+        this.cruiseControlActive = false;
+        this.cruiseSpeed = 0;
+        
         // Physics constants
         this.THROTTLE_DECAY_RATE = 40;      // % per second (2.5s to decay from 100 to 0)
-        this.THROTTLE_ACCEL_RATE = 80;      // % per second when pressing gas
+        this.THROTTLE_ACCEL_RATE = 100;     // % per second when pressing gas
         this.STEERING_SPRING_RATE = 300;    // degrees per second (0.5s to center from max)
-        this.STEERING_TURN_RATE = 200;      // degrees per second when turning
+        this.STEERING_TURN_RATE = 250;      // degrees per second when turning
         
         // Key states for RC-style control
         this.keyStates = {
@@ -40,6 +44,7 @@ class DashboardApp {
         this.updateCount = 0;
         this.lastRateUpdate = Date.now();
         this.lastPhysicsUpdate = Date.now();
+        this.lastCommandSent = 0;
         
         // Sensor data
         this.sensorData = {};
@@ -57,6 +62,12 @@ class DashboardApp {
         this.setupUI();
         this.startRateCounter();
         this.startPhysicsLoop();
+        
+        // Initial display update
+        this.updateControlDisplay();
+        this.updateVisualIndicators();
+        
+        console.log('[App] RC Car Dashboard initialized');
     }
     
     // ==================== Physics Loop ====================
@@ -64,105 +75,126 @@ class DashboardApp {
     startPhysicsLoop() {
         const loop = () => {
             const now = Date.now();
-            const dt = (now - this.lastPhysicsUpdate) / 1000; // Delta time in seconds
+            const dt = Math.min((now - this.lastPhysicsUpdate) / 1000, 0.1); // Cap dt at 100ms
             this.lastPhysicsUpdate = now;
             
             this.updatePhysics(dt);
             requestAnimationFrame(loop);
         };
         requestAnimationFrame(loop);
+        console.log('[App] Physics loop started');
     }
     
     updatePhysics(dt) {
-        let escChanged = false;
-        let servoChanged = false;
+        if (dt <= 0) return;
+        
+        const prevEsc = this.esc;
+        const prevServo = this.servo;
         
         // ===== Throttle Physics =====
         const joystick = window.joystickController;
-        const joystickThrottleActive = joystick?.isThrottleActive();
+        const joystickThrottleActive = joystick?.isThrottleActive() || false;
         
-        if (this.keyStates.gas || joystickThrottleActive) {
-            // Accelerating - move toward target
+        if (this.cruiseControlActive) {
+            // Cruise control is active - maintain cruise speed but allow adjustments
+            if (this.keyStates.gas || joystickThrottleActive) {
+                // Adjust cruise speed up
+                if (joystickThrottleActive) {
+                    this.cruiseSpeed = joystick.getThrottle();
+                } else {
+                    this.cruiseSpeed = Math.min(100, this.cruiseSpeed + this.THROTTLE_ACCEL_RATE * dt * 0.5);
+                }
+            } else if (this.keyStates.brake) {
+                // Adjust cruise speed down (but not cancel)
+                this.cruiseSpeed = Math.max(0, this.cruiseSpeed - this.THROTTLE_DECAY_RATE * dt);
+            }
+            
+            // Move ESC toward cruise speed
+            if (this.esc < this.cruiseSpeed) {
+                this.esc = Math.min(this.cruiseSpeed, this.esc + this.THROTTLE_ACCEL_RATE * dt);
+            } else {
+                this.esc = Math.max(this.cruiseSpeed, this.esc - this.THROTTLE_DECAY_RATE * dt);
+            }
+            this.throttleTarget = this.cruiseSpeed;
+        } else if (this.keyStates.gas || joystickThrottleActive) {
+            // Accelerating (normal mode)
             if (joystickThrottleActive) {
-                // Joystick sets target directly
                 this.throttleTarget = joystick.getThrottle();
             } else {
-                // Keyboard - ramp up
                 this.throttleTarget = Math.min(100, this.throttleTarget + this.THROTTLE_ACCEL_RATE * dt);
             }
             
-            // Smooth toward target
-            const throttleDiff = this.throttleTarget - this.esc;
-            const throttleChange = Math.sign(throttleDiff) * Math.min(Math.abs(throttleDiff), this.THROTTLE_ACCEL_RATE * dt);
-            const newEsc = this.esc + throttleChange;
-            
-            if (Math.abs(newEsc - this.esc) > 0.1) {
-                this.esc = Math.max(0, Math.min(100, newEsc));
-                escChanged = true;
+            // Move ESC toward target
+            if (this.esc < this.throttleTarget) {
+                this.esc = Math.min(this.throttleTarget, this.esc + this.THROTTLE_ACCEL_RATE * dt);
+            } else {
+                this.esc = Math.max(this.throttleTarget, this.esc - this.THROTTLE_DECAY_RATE * dt);
             }
         } else if (this.keyStates.brake) {
-            // Braking - faster decay
-            const brakeRate = this.THROTTLE_DECAY_RATE * 3; // 3x faster when braking
-            const newEsc = this.esc - brakeRate * dt;
-            if (newEsc !== this.esc) {
-                this.esc = Math.max(0, newEsc);
-                this.throttleTarget = 0;
-                escChanged = true;
-            }
+            // Braking - fast decay
+            this.throttleTarget = 0;
+            this.esc = Math.max(0, this.esc - this.THROTTLE_DECAY_RATE * 3 * dt);
         } else {
-            // Released - decay to zero
-            if (this.esc > 0) {
-                const newEsc = this.esc - this.THROTTLE_DECAY_RATE * dt;
-                this.esc = Math.max(0, newEsc);
-                this.throttleTarget = 0;
-                escChanged = true;
+            // Coasting - slow decay
+            this.throttleTarget = 0;
+            if (this.esc > 0.1) {
+                this.esc = Math.max(0, this.esc - this.THROTTLE_DECAY_RATE * dt);
+            } else {
+                this.esc = 0;
             }
         }
         
         // ===== Steering Physics =====
-        const joystickSteeringActive = joystick?.isSteeringActive();
+        const joystickSteeringActive = joystick?.isSteeringActive() || false;
         
         if (this.keyStates.steerLeft || this.keyStates.steerRight || joystickSteeringActive) {
             if (joystickSteeringActive) {
-                // Joystick sets target directly
                 this.steeringTarget = joystick.getSteering();
             } else if (this.keyStates.steerLeft) {
-                // Turn left (decrease angle toward 0)
                 this.steeringTarget = Math.max(0, this.steeringTarget - this.STEERING_TURN_RATE * dt);
             } else if (this.keyStates.steerRight) {
-                // Turn right (increase angle toward 180)
                 this.steeringTarget = Math.min(180, this.steeringTarget + this.STEERING_TURN_RATE * dt);
             }
             
-            // Move toward target
-            const steerDiff = this.steeringTarget - this.servo;
-            const steerChange = Math.sign(steerDiff) * Math.min(Math.abs(steerDiff), this.STEERING_TURN_RATE * dt);
-            const newServo = this.servo + steerChange;
-            
-            if (Math.abs(newServo - this.servo) > 0.1) {
-                this.servo = Math.max(0, Math.min(180, newServo));
-                servoChanged = true;
+            // Move servo toward target
+            const diff = this.steeringTarget - this.servo;
+            if (Math.abs(diff) > 0.1) {
+                const change = Math.sign(diff) * Math.min(Math.abs(diff), this.STEERING_TURN_RATE * dt);
+                this.servo = this.servo + change;
             }
         } else {
-            // Released - spring back to center (90°)
-            if (Math.abs(this.servo - 90) > 0.5) {
-                const springDiff = 90 - this.servo;
-                const springChange = Math.sign(springDiff) * Math.min(Math.abs(springDiff), this.STEERING_SPRING_RATE * dt);
-                this.servo = this.servo + springChange;
-                this.steeringTarget = 90;
-                servoChanged = true;
-            } else if (this.servo !== 90) {
+            // Spring back to center
+            this.steeringTarget = 90;
+            const diff = 90 - this.servo;
+            if (Math.abs(diff) > 0.5) {
+                const change = Math.sign(diff) * Math.min(Math.abs(diff), this.STEERING_SPRING_RATE * dt);
+                this.servo = this.servo + change;
+            } else {
                 this.servo = 90;
-                this.steeringTarget = 90;
-                servoChanged = true;
             }
         }
         
-        // Send command if values changed
-        if (escChanged || servoChanged) {
+        // Clamp values
+        this.esc = Math.max(0, Math.min(100, this.esc));
+        this.servo = Math.max(0, Math.min(180, this.servo));
+        
+        // Send command if values changed significantly OR periodically
+        const escChanged = Math.abs(this.esc - prevEsc) > 0.05;
+        const servoChanged = Math.abs(this.servo - prevServo) > 0.1;
+        const timeSinceLastCommand = Date.now() - this.lastCommandSent;
+        
+        if (escChanged || servoChanged || timeSinceLastCommand > 100) {
             this.sendCommand({ esc: this.esc, servo: this.servo });
-            this.updateControlDisplay();
-            this.updateVisualIndicators();
+            this.lastCommandSent = Date.now();
+        }
+        
+        // Always update display
+        this.updateControlDisplay();
+        this.updateVisualIndicators();
+        
+        // Update cruise UI if active (shows current cruise speed)
+        if (this.cruiseControlActive) {
+            this.updateCruiseUI();
         }
     }
     
@@ -177,15 +209,63 @@ class DashboardApp {
     }
     
     hardBrake() {
-        // Instant stop
+        // Instant stop - also cancels cruise control
         this.esc = 0;
         this.servo = 90;
         this.throttleTarget = 0;
         this.steeringTarget = 90;
+        this.keyStates.gas = false;
+        this.keyStates.brake = false;
+        this.keyStates.steerLeft = false;
+        this.keyStates.steerRight = false;
+        
+        // Cancel cruise control
+        if (this.cruiseControlActive) {
+            this.cruiseControlActive = false;
+            this.cruiseSpeed = 0;
+            this.updateCruiseUI();
+            console.log('[App] Cruise control cancelled by hard brake');
+        }
+        
         this.sendCommand({ esc: 0, servo: 90 });
         this.updateControlDisplay();
         this.updateVisualIndicators();
-        console.log('[App] Hard brake - ESC=0, Servo=90');
+        
+        // Visual feedback
+        const brakeBtn = document.getElementById('hardBrakeBtn');
+        if (brakeBtn) {
+            brakeBtn.classList.add('active');
+            setTimeout(() => brakeBtn.classList.remove('active'), 200);
+        }
+        
+        console.log('[App] HARD BRAKE - ESC=0, Servo=90');
+    }
+    
+    toggleCruiseControl() {
+        if (this.cruiseControlActive) {
+            // Deactivate cruise control
+            this.cruiseControlActive = false;
+            this.cruiseSpeed = 0;
+            console.log('[App] Cruise control OFF');
+        } else {
+            // Activate cruise control at current speed (even 0%)
+            this.cruiseControlActive = true;
+            this.cruiseSpeed = this.esc;
+            console.log(`[App] Cruise control ON at ${this.cruiseSpeed.toFixed(1)}%`);
+        }
+        this.updateCruiseUI();
+    }
+    
+    updateCruiseUI() {
+        const cruiseBtn = document.getElementById('cruiseBtn');
+        if (cruiseBtn) {
+            cruiseBtn.classList.toggle('active', this.cruiseControlActive);
+            if (this.cruiseControlActive) {
+                cruiseBtn.textContent = `🚗 CRUISE: ${Math.round(this.cruiseSpeed)}%`;
+            } else {
+                cruiseBtn.textContent = '🚗 CRUISE (C)';
+            }
+        }
     }
     
     // ==================== WebSocket ====================
@@ -208,13 +288,11 @@ class DashboardApp {
                 console.log('[App] WebSocket disconnected', event.code);
                 this.setConnected(false);
                 
-                // If closed due to auth failure, redirect to login
                 if (event.code === 4001) {
                     window.location.href = '/login';
                     return;
                 }
                 
-                // Reconnect after delay
                 setTimeout(() => this.connect(), 2000);
             };
             
@@ -329,6 +407,18 @@ class DashboardApp {
             });
         });
         
+        // Hard Brake button
+        const brakeBtn = document.getElementById('hardBrakeBtn');
+        if (brakeBtn) {
+            brakeBtn.addEventListener('click', () => this.hardBrake());
+        }
+        
+        // Cruise Control button
+        const cruiseBtn = document.getElementById('cruiseBtn');
+        if (cruiseBtn) {
+            cruiseBtn.addEventListener('click', () => this.toggleCruiseControl());
+        }
+        
         // Register telemetry update callback
         this.onSensorData.push(data => this.updateTelemetry(data));
         
@@ -348,50 +438,74 @@ class DashboardApp {
                 e.preventDefault();
             }
             
-            const key = e.key.toLowerCase();
-            
-            switch (key) {
+            switch (e.key) {
                 case 'w':
-                case 'arrowup':
-                    this.keyStates.gas = true;
+                case 'W':
+                case 'ArrowUp':
+                    if (!this.keyStates.gas) {
+                        this.keyStates.gas = true;
+                        console.log('[Input] Gas ON');
+                    }
                     break;
                 case 's':
-                case 'arrowdown':
-                    this.keyStates.brake = true;
+                case 'S':
+                case 'ArrowDown':
+                    if (!this.keyStates.brake) {
+                        this.keyStates.brake = true;
+                        console.log('[Input] Brake ON');
+                    }
                     break;
                 case 'a':
-                case 'arrowleft':
-                    this.keyStates.steerLeft = true;
+                case 'A':
+                case 'ArrowLeft':
+                    if (!this.keyStates.steerLeft) {
+                        this.keyStates.steerLeft = true;
+                        console.log('[Input] Steer Left ON');
+                    }
                     break;
                 case 'd':
-                case 'arrowright':
-                    this.keyStates.steerRight = true;
+                case 'D':
+                case 'ArrowRight':
+                    if (!this.keyStates.steerRight) {
+                        this.keyStates.steerRight = true;
+                        console.log('[Input] Steer Right ON');
+                    }
                     break;
                 case ' ':
                     this.hardBrake();
+                    break;
+                case 'c':
+                case 'C':
+                    this.toggleCruiseControl();
                     break;
             }
         });
         
         document.addEventListener('keyup', (e) => {
-            const key = e.key.toLowerCase();
-            
-            switch (key) {
+            switch (e.key) {
                 case 'w':
-                case 'arrowup':
+                case 'W':
+                case 'ArrowUp':
                     this.keyStates.gas = false;
+                    console.log('[Input] Gas OFF');
                     break;
                 case 's':
-                case 'arrowdown':
+                case 'S':
+                case 'ArrowDown':
                     this.keyStates.brake = false;
+                    console.log('[Input] Brake OFF');
                     break;
                 case 'a':
-                case 'arrowleft':
+                case 'A':
+                case 'ArrowLeft':
                     this.keyStates.steerLeft = false;
+                    console.log('[Input] Steer Left OFF');
                     break;
                 case 'd':
-                case 'arrowright':
+                case 'D':
+                case 'ArrowRight':
                     this.keyStates.steerRight = false;
+                    console.log('[Input] Steer Right OFF');
                     break;
             }
         });
@@ -404,8 +518,8 @@ class DashboardApp {
             this.keyStates.steerRight = false;
         });
         
-        console.log('[App] RC-style keyboard controls enabled');
-        console.log('  W/↑: Gas (hold) | S/↓: Brake | A/←: Steer Left | D/→: Steer Right | SPACE: Hard Brake');
+        console.log('[App] Keyboard controls ready:');
+        console.log('  W/↑: Gas | S/↓: Brake | A/←: Left | D/→: Right | SPACE: Hard Brake | C: Cruise');
     }
     
     updateControlDisplay() {
